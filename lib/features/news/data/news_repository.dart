@@ -7,7 +7,7 @@ class NewsRepository {
     final response = await supabase
         .from('news')
         .select()
-        .order('created_at', ascending: false);
+        .order('category', ascending: true);
 
     return List<Map<String, dynamic>>.from(response);
   }

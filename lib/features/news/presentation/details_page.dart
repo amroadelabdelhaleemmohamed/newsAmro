@@ -138,6 +138,14 @@ class _ArticleContent extends StatelessWidget {
         ),
         const SizedBox(height: 25),
         Text(
+          article['author'] ?? '',
+          style: TextStyle(
+            fontSize: width > 1000 ? 20 : 18,
+            color: Colors.grey[700],
+          ),
+        ),
+        const SizedBox(height: 25),
+        Text(
           article['content'] ?? '',
           style: TextStyle(fontSize: width > 1000 ? 20 : 17, height: 1.8),
         ),

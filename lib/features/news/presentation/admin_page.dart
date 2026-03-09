@@ -1,4 +1,7 @@
 import 'dart:typed_data';
+import 'package:dr_amr_adel_news/core/localization/app_localization.dart';
+import 'package:dr_amr_adel_news/models/model.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -16,6 +19,8 @@ class _AdminPageState extends State<AdminPage> {
   final titleController = TextEditingController();
   final summaryController = TextEditingController();
   final contentController = TextEditingController();
+  final autherController = TextEditingController();
+  final categoryController = TextEditingController();
 
   Uint8List? selectedImageBytes;
   String? editingId;
@@ -58,14 +63,17 @@ class _AdminPageState extends State<AdminPage> {
     }
 
     if (editingId == null) {
-      await supabase.from('news').insert({
-        'title': titleController.text,
-        'summary': summaryController.text,
-        'content': contentController.text,
-        'image_url': imageUrl,
-      });
+      NewsModel news1 = NewsModel(
+        title: titleController.text,
+        summary: summaryController.text,
+        content: contentController.text,
+        imageUrl: imageUrl!,
+        author: autherController.text,
+        category: categoryController.text,
+      );
+      await supabase.from('news').insert(news1.toJson());
 
-      showMessage("Article Published ✅");
+      showMessage("article_published".tr());
     } else {
       await supabase
           .from('news')
@@ -73,11 +81,13 @@ class _AdminPageState extends State<AdminPage> {
             'title': titleController.text,
             'summary': summaryController.text,
             'content': contentController.text,
+            'author': autherController.text,
+            'category': categoryController.text,
             if (imageUrl != null) 'image_url': imageUrl,
           })
           .eq('id', editingId!);
 
-      showMessage("Article Updated ✏️");
+      showMessage("article_updated".tr());
       editingId = null;
     }
 
@@ -86,9 +96,26 @@ class _AdminPageState extends State<AdminPage> {
   }
 
   /// ---------------- DELETE ----------------
-  Future<void> deleteNews(String id) async {
-    await supabase.from('news').delete().eq('id', id);
-    showMessage("Deleted 🗑️");
+  Future<void> deleteNews(Map<String, dynamic> article) async {
+    try {
+      final imageUrl = article['image_url'];
+
+      /// حذف الصورة من Storage
+      if (imageUrl != null && imageUrl.isNotEmpty) {
+        /// استخراج اسم الملف من الرابط
+        final fileName = imageUrl.split('/').last;
+
+        await supabase.storage.from('news-images').remove(['$fileName']);
+      }
+
+      /// حذف الخبر من قاعدة البيانات
+      await supabase.from('news').delete().eq('id', article['id']);
+
+      showMessage("delete".tr());
+    } catch (e) {
+      showMessage("Error: $e");
+    }
+    setState(() {});
   }
 
   /// ---------------- EDIT ----------------
@@ -96,6 +123,8 @@ class _AdminPageState extends State<AdminPage> {
     titleController.text = item['title'] ?? '';
     summaryController.text = item['summary'] ?? '';
     contentController.text = item['content'] ?? '';
+    autherController.text = item['author'] ?? '';
+    categoryController.text = item['category'] ?? '';
     editingId = item['id'].toString();
     setState(() {});
   }
@@ -104,6 +133,8 @@ class _AdminPageState extends State<AdminPage> {
     titleController.clear();
     summaryController.clear();
     contentController.clear();
+    autherController.clear();
+    categoryController.clear();
     selectedImageBytes = null;
   }
 
@@ -113,17 +144,35 @@ class _AdminPageState extends State<AdminPage> {
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
+  String? selectedValue;
+  List<String> items = ["شاشات", "اجهزة", "اكسسوار", "لاب توب"];
+
   /// ---------------- UI ----------------
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Admin Dashboard"), centerTitle: true),
+      appBar: AppBar(
+        title: Text("admin_dashboard".tr()),
+        centerTitle: true,
+        leading: IconButton(
+          onPressed: () {
+            AppLocalization.changeLanguage(context);
+          },
+          icon: Row(
+            children: [
+              Icon(Icons.language),
+              //SizedBox(width: 2),
+              Text(context.locale.languageCode),
+            ],
+          ),
+        ),
+      ),
       body: Padding(
         padding: const EdgeInsets.all(20),
         child: ListView(
           children: [
-            const Text(
-              "Add / Edit Article",
+            Text(
+              "add_edit_article".tr(),
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
             ),
 
@@ -131,23 +180,40 @@ class _AdminPageState extends State<AdminPage> {
 
             TextField(
               controller: titleController,
-              decoration: const InputDecoration(labelText: "Title"),
+              decoration: InputDecoration(labelText: "title_admin".tr()),
             ),
             TextField(
               controller: summaryController,
-              decoration: const InputDecoration(labelText: "Summary"),
+              decoration: InputDecoration(labelText: "summary".tr()),
             ),
             TextField(
               controller: contentController,
               maxLines: 5,
-              decoration: const InputDecoration(labelText: "Content"),
+              decoration: InputDecoration(labelText: "content".tr()),
+            ),
+            TextField(
+              controller: autherController,
+              decoration: InputDecoration(labelText: "author".tr()),
+            ),
+            DropdownButton<String>(
+              hint: Text("category".tr()),
+              value: selectedValue,
+              items: items.map((item) {
+                return DropdownMenuItem(value: item, child: Text(item));
+              }).toList(),
+              onChanged: (value) {
+                setState(() {
+                  selectedValue = value;
+                  categoryController.text = value!;
+                });
+              },
             ),
 
             const SizedBox(height: 15),
 
             ElevatedButton(
               onPressed: pickImage,
-              child: const Text("Choose Image"),
+              child: Text("choose_image".tr()),
             ),
 
             if (selectedImageBytes != null)
@@ -160,13 +226,13 @@ class _AdminPageState extends State<AdminPage> {
 
             ElevatedButton(
               onPressed: saveNews,
-              child: Text(editingId == null ? "Publish" : "Update"),
+              child: Text(editingId == null ? "publish".tr() : "update".tr()),
             ),
 
             const SizedBox(height: 40),
 
-            const Text(
-              "All Articles",
+            Text(
+              "all_articles".tr(),
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
             ),
 
@@ -215,8 +281,7 @@ class _AdminPageState extends State<AdminPage> {
                             ),
                             IconButton(
                               icon: const Icon(Icons.delete, color: Colors.red),
-                              onPressed: () =>
-                                  deleteNews(item['id'].toString()),
+                              onPressed: () => deleteNews(item),
                             ),
                           ],
                         ),
